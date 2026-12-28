@@ -260,99 +260,100 @@ __VAULT_EOF__
 cat > "$TARGET/.agents/skills/read/SKILL.md" <<'__VAULT_EOF__'
 ---
 name: read
-description: Read a raw/ source with the human — pass 2 (explain/summarize a unit) and pass 3 (Q&A grounded in that unit). Use when the user says "read this chapter with me", "explain this paper/article/note", "go through <source>", or mentions pass 2 / pass 3. Conversational only — writes nothing to the wiki; hand off to ingest to file takeaways.
+description: Read a raw/ source with the human — pass 2 explain/summarize a unit, then pass 3 Q&A grounded in it. Use when the user asks to read, explain, or go through a source, chapter, or section together.
 ---
 
 # Read
 
-Read a source in `raw/` with the human, pass 2 then pass 3. Never writes to the wiki.
+Read a source in `raw/` with the human: pass 2, then pass 3. This skill writes nothing; wiki pages belong to `ingest`.
 
 ## Steps
 
-1. **Resolve the source and unit.** The source must be a path under `raw/`. If the user pasted text or a URL, save it to `raw/notes/` first, then read from there.
-   - Book (EPUB): unit = one chapter; list the TOC (ebook-mcp) and ask which chapter when none is named.
+1. **Resolve the source and unit.** A source is a path under `raw/`; a pasted text or URL is saved to `raw/notes/` first and read from there.
+   - Book (EPUB): unit = one chapter; list the TOC via ebook-mcp and ask which chapter when none is named.
    - Article / paper: whole file; heading/section if long.
    - Note: as-is.
 
-   Completion: the unit's text is in front of you.
-2. **Pass 2 — explain/summarize.** Give a plain-language explanation and summary of the unit, quoting key sentences verbatim with their locators (PDF `#page=N`; markdown `#Heading`; EPUB + `(ch. N)`). Pass 1 (the human reading the source) is the human's default first step — do not wait for proof of it.
-3. **Pass 3 — Q&A.** Answer questions grounded in the unit with locators. Say explicitly when you go beyond the source (other pages, inference, web).
-4. **Hand off.** If a takeaway deserves keeping, offer to run `ingest`, which owns wiki writes. Write no wiki pages from this skill.
+   Completion: the unit's text is loaded and its locator (path, plus `#page=N` / `#Heading` / `(ch. N)`) is in hand.
+2. **Pass 2 — explain/summarize.** Plain-language explanation and summary of the unit, quoting each key sentence verbatim with its locator. Pass 1 is the human's default first step; no proof required.
+   Completion: explanation and summary delivered; every key quote verbatim and located.
+3. **Pass 3 — Q&A.** Answer questions grounded in the unit with locators; label any claim that goes beyond the source (other pages, inference, web).
+   Completion: every question answered, off-source material marked.
+4. **Hand off.** If a takeaway deserves keeping, offer `ingest`, which owns the wiki write.
+   Completion: the offer is made, and this session has written nothing to `wiki/`.
 __VAULT_EOF__
 
 cat > "$TARGET/.agents/skills/ingest/SKILL.md" <<'__VAULT_EOF__'
 ---
 name: ingest
-description: Compile a raw/ source into wiki pages — propose takeaways and a page plan, wait for confirmation, create/update pages in wiki/{concepts,entities,topics}/, flag contradictions, append to log.md. Use when the user says "ingest <path>", "file this source/paper", or "add this to the wiki".
+description: Compile a raw/ source into the wiki — propose a page plan, then write pages, flag contradictions, log the entry. Use when the user asks to ingest a source, or to file a paper, article, book, or note into the wiki.
 ---
 
 # Ingest
 
-Compile one `raw/` source into the wiki. The contract lives in `AGENTS.md`; this is the procedure.
+Compile one `raw/` source into the wiki. The schema lives in `AGENTS.md`; this is the procedure.
 
 ## Steps
 
-1. **Resolve source and unit.** Path under `raw/`. Default unit: whole file; a book chapter or section when the human names it. Read the source (ebook-mcp for EPUB). Completion: the text is in front of you.
-2. **Propose — no writes yet.** Present:
-   - key takeaways;
-   - the page plan: each page to create or update, its type (`concept`/`entity`/`topic`), and what content goes where;
-   - any contradictions with existing pages.
-
-   Wait for the human's go before writing anything.
-3. **Write pages.**
-   - Create/update `wiki/{concepts,entities,topics}/<Title Case>.md` per the `AGENTS.md` skeleton and frontmatter: `type` matches the folder, `tags`, `sources` gets the `raw/...` path, `updated` set to today, optional `aliases`.
-   - Create a page only when the source gives citable substance; a bare mention stays a red link (lint surfaces it).
-   - Cite every claim with the `AGENTS.md` citation grammar.
-   - Contradiction with an existing page: append the `> [!warning] Contradiction — [[Page]]` callout, keep both claims attributed, never overwrite.
+1. **Resolve the source and unit.** Path under `raw/`; default unit = whole file, or the book chapter / section the human names. Read it via ebook-mcp for EPUB.
+   Completion: the unit's text is loaded and its locator is in hand.
+2. **Propose the page plan.** Present the key takeaways, the page plan (each page to create or update, its type `concept`/`entity`/`topic`, the content going there), and contradictions with existing pages.
+   Completion: the human has said go. Writing starts after that.
+3. **Write the pages in the plan** per the `AGENTS.md` schema: page skeleton, frontmatter (`sources` gets the `raw/...` path, `updated` = today), citations, contradiction callout.
+   - Create a page only where the source gives citable substance; a bare mention stays a red link.
    - Leave `raw/`, `index.md`, `catalog.base`, and `wiki/queries/` untouched.
-4. **Log.** Append one `## [YYYY-MM-DD] ingest | <source title>` entry to `log.md` with `- pages:` and `- flags:`.
 
-Completion: pages written, each with frontmatter and ≥2 `## Related` links, and a log entry exists.
+   Completion: every planned page written or updated with frontmatter, cited claims, and ≥2 `## Related` links; `git status --short` shows changes only under `wiki/{concepts,entities,topics}/` and `log.md`.
+4. **Log.** Append one `## [YYYY-MM-DD] ingest | <source title>` entry to `log.md` with `- pages:` and `- flags:`.
+   Completion: the entry's `- pages:` lists every page written in step 3.
 __VAULT_EOF__
 
 cat > "$TARGET/.agents/skills/query/SKILL.md" <<'__VAULT_EOF__'
 ---
 name: query
-description: Answer a question from the wiki with [[page]] and raw-source citations, and offer to file good answers into wiki/queries/. Use when the user asks "what does the wiki say about X", "search my notes/wiki", or "answer from the vault".
+description: Answer a question from the wiki with cited wiki pages and raw sources, and offer to file the answer. Use when the user asks what the wiki says about something or to search the vault's notes.
 ---
 
 # Query
 
-Answer from the wiki, not from memory. The contract lives in `AGENTS.md`.
+Answer from the wiki. The schema lives in `AGENTS.md`.
 
 ## Steps
 
-1. **Find pages.** Grep the wiki frontmatter and pages (`rg -i <terms> wiki/`, `rg '^type: <type>' wiki/`, `rg 'sources:.*<source>' wiki/`). Navigate by frontmatter, not by `index.md` rows — `index.md` is a static Base view.
-2. **Read and answer.** Read the relevant pages (`concepts/`, `entities/`, `topics/`, `queries/`); answer with `[[Page]]` links and raw locators from their `sources`. State explicitly what is sourced and what is inference. When the wiki cannot answer, say so — the gap may be a `read` or research job.
-3. **Offer to file.** Ask first; only on the human's yes:
-   - write `wiki/queries/<Question>.md` (question → answer → citations) with `type: query`, `tags`, `sources`, `updated`, and `## Related` with ≥2 links;
-   - append `## [YYYY-MM-DD] query | <question>` to `log.md` with `- pages:`.
-
-   Un-filed conversational queries leave no trace — no log entry.
+1. **Find pages.** Grep wiki frontmatter and content (`rg -i <terms> wiki/`, `rg '^type: <type>' wiki/`, `rg 'sources:.*<source>' wiki/`).
+   Completion: the candidate pages are listed and read.
+2. **Read and answer.** Answer with `[[Page]]` links and the raw locators from the pages' `sources`; state explicitly what is sourced and what is inference. When the wiki has no answer, say so — the gap is a `read` or research job.
+   Completion: every claim cites a page; the answer ends with a conclusion or a named gap.
+3. **Offer to file.** On the human's yes, write `wiki/queries/<Question>.md` (question → answer → citations) to the `AGENTS.md` schema and append `## [YYYY-MM-DD] query | <question>` to `log.md`.
+   Completion: yes → page written and log entry exists; no → nothing written and no log entry.
 __VAULT_EOF__
 
 cat > "$TARGET/.agents/skills/lint/SKILL.md" <<'__VAULT_EOF__'
 ---
 name: lint
-description: Health-check the wiki — orphan pages, broken and red links, duplicate pages, stale or superseded claims, contradictions without cross-flags, invalid frontmatter, pages with <2 Related links. Use when the user says "lint", "check the wiki", or "health-check the vault".
+description: Health-check the wiki — orphans, broken and red links, duplicates, stale claims, unflagged contradictions, invalid frontmatter, thin Related sections. Use when the user asks to lint, check, or health-check the wiki.
 ---
 
 # Lint
 
-Health-check the wiki. Report first; edit only on the human's yes. The contract lives in `AGENTS.md`.
+Health-check the wiki. Report first; fix only on the human's yes. The schema lives in `AGENTS.md`.
 
 ## Steps
 
-1. **Scan.** Check every page in `wiki/{concepts,entities,topics,queries}/` for:
+1. **Scan every page** in `wiki/{concepts,entities,topics,queries}/` for:
    - broken `[[wikilinks]]` and red links (pages mentioned but missing);
    - orphan pages with no inbound links;
-   - missing/invalid frontmatter (`type` matching the folder, `tags`, `sources`, `updated`; no `title` field);
+   - missing or invalid frontmatter (`type` matching the folder, `tags`, `sources`, `updated`);
    - pages without ≥2 `## Related` links;
    - duplicate or mergeable pages;
    - stale claims superseded by newer sources;
    - contradictions lacking the `> [!warning]` cross-flag.
-2. **Report.** Group findings: problem → pages → suggested fix. Write nothing yet.
-3. **Fix on yes.** Apply only the fixes the human approves, then append one `## [YYYY-MM-DD] lint | <summary>` entry to `log.md` with `- pages:`.
+
+   Completion: every file under `wiki/` checked against every item above.
+2. **Report.** Group findings: problem → pages → suggested fix.
+   Completion: every finding reported; `git status --short` clean.
+3. **Fix on yes.** Apply only the approved fixes, then append one `## [YYYY-MM-DD] lint | <summary>` entry to `log.md` with `- pages:`.
+   Completion: every applied fix is listed in the log entry; unapproved findings unchanged.
 __VAULT_EOF__
 
 ln -sfn AGENTS.md "$TARGET/CLAUDE.md"

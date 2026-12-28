@@ -1,18 +1,17 @@
 ---
 name: query
-description: Answer a question from the wiki with [[page]] and raw-source citations, and offer to file good answers into wiki/queries/. Use when the user asks "what does the wiki say about X", "search my notes/wiki", or "answer from the vault".
+description: Answer a question from the wiki with cited wiki pages and raw sources, and offer to file the answer. Use when the user asks what the wiki says about something or to search the vault's notes.
 ---
 
 # Query
 
-Answer from the wiki, not from memory. The contract lives in `AGENTS.md`.
+Answer from the wiki. The schema lives in `AGENTS.md`.
 
 ## Steps
 
-1. **Find pages.** Grep the wiki frontmatter and pages (`rg -i <terms> wiki/`, `rg '^type: <type>' wiki/`, `rg 'sources:.*<source>' wiki/`). Navigate by frontmatter, not by `index.md` rows — `index.md` is a static Base view.
-2. **Read and answer.** Read the relevant pages (`concepts/`, `entities/`, `topics/`, `queries/`); answer with `[[Page]]` links and raw locators from their `sources`. State explicitly what is sourced and what is inference. When the wiki cannot answer, say so — the gap may be a `read` or research job.
-3. **Offer to file.** Ask first; only on the human's yes:
-   - write `wiki/queries/<Question>.md` (question → answer → citations) with `type: query`, `tags`, `sources`, `updated`, and `## Related` with ≥2 links;
-   - append `## [YYYY-MM-DD] query | <question>` to `log.md` with `- pages:`.
-
-   Un-filed conversational queries leave no trace — no log entry.
+1. **Find pages.** Grep wiki frontmatter and content (`rg -i <terms> wiki/`, `rg '^type: <type>' wiki/`, `rg 'sources:.*<source>' wiki/`).
+   Completion: the candidate pages are listed and read.
+2. **Read and answer.** Answer with `[[Page]]` links and the raw locators from the pages' `sources`; state explicitly what is sourced and what is inference. When the wiki has no answer, say so — the gap is a `read` or research job.
+   Completion: every claim cites a page; the answer ends with a conclusion or a named gap.
+3. **Offer to file.** On the human's yes, write `wiki/queries/<Question>.md` (question → answer → citations) to the `AGENTS.md` schema and append `## [YYYY-MM-DD] query | <question>` to `log.md`.
+   Completion: yes → page written and log entry exists; no → nothing written and no log entry.
